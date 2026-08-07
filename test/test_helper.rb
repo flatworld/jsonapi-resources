@@ -19,9 +19,41 @@ if ENV['COVERAGE']
   end
 end
 
+ENV['DATABASE_URL'] ||= 'sqlite3:test_db'
+
 require 'active_record/railtie'
+
+# Rails 7.1+ requires the application to be defined and initialized before rails/test_help.
+if Rails::VERSION::MAJOR >= 8 || (Rails::VERSION::MAJOR == 7 && Rails::VERSION::MINOR >= 1)
+  Rails.env = 'test'
+
+  class TestApp < Rails::Application
+    config.eager_load = false
+    config.root = File.dirname(__FILE__)
+    config.session_store :cookie_store, key: 'session'
+    config.secret_key_base = 'secret'
+
+    #Raise errors on unsupported parameters
+    config.action_controller.action_on_unpermitted_parameters = :raise
+
+    ActiveRecord::Schema.verbose = false
+    # Rails 8.0+ removed :none as a valid schema_format option
+    config.active_record.schema_format = Rails::VERSION::MAJOR >= 8 ? :ruby : :none
+    config.active_support.test_order = :random
+
+    config.active_record.time_zone_aware_types = [:time, :datetime]
+    config.active_record.belongs_to_required_by_default = false
+  end
+
+  TestApp.initialize!
+end
+
 require 'rails/test_help'
-require 'minitest/mock'
+begin
+  require 'minitest/mock'
+rescue LoadError
+  # Minitest 6 removed minitest/mock; this suite does not require it.
+end
 require 'jsonapi-resources'
 require 'pry'
 require 'memory_profiler'
@@ -40,27 +72,38 @@ JSONAPI.configure do |config|
   config.json_key_format = :camelized_key
 end
 
+# Rails 7.2+ removed ActiveSupport::Deprecation.silenced= in favor of Rails.application.deprecators
+if ActiveSupport::Deprecation.respond_to?(:silenced=)
+  ActiveSupport::Deprecation.silenced = true
+elsif defined?(Rails.application) && Rails.application.respond_to?(:deprecators)
+  Rails.application.deprecators.silenced = true
+end
+
 puts "Testing With RAILS VERSION #{Rails.version}"
 
-class TestApp < Rails::Application
-  config.eager_load = false
-  config.root = File.dirname(__FILE__)
-  config.session_store :cookie_store, key: 'session'
-  config.secret_key_base = 'secret'
+# For Rails < 7.1, define TestApp here (after rails/test_help).
+# For Rails 7.1+, TestApp was already defined and initialized before rails/test_help.
+unless Rails::VERSION::MAJOR >= 8 || (Rails::VERSION::MAJOR == 7 && Rails::VERSION::MINOR >= 1)
+  class TestApp < Rails::Application
+    config.eager_load = false
+    config.root = File.dirname(__FILE__)
+    config.session_store :cookie_store, key: 'session'
+    config.secret_key_base = 'secret'
 
-  #Raise errors on unsupported parameters
-  config.action_controller.action_on_unpermitted_parameters = :raise
+    #Raise errors on unsupported parameters
+    config.action_controller.action_on_unpermitted_parameters = :raise
 
-  ActiveRecord::Schema.verbose = false
-  config.active_record.schema_format = :none
-  config.active_support.test_order = :random
+    ActiveRecord::Schema.verbose = false
+    config.active_record.schema_format = :none
+    config.active_support.test_order = :random
 
-  if Rails::VERSION::MAJOR >= 5
-    config.active_support.halt_callback_chains_on_return_false = false
-    config.active_record.time_zone_aware_types = [:time, :datetime]
-    config.active_record.belongs_to_required_by_default = false
-    if Rails::VERSION::MINOR >= 2
-      config.active_record.sqlite3.represent_boolean_as_integer = true
+    if Rails::VERSION::MAJOR >= 5
+      config.active_support.halt_callback_chains_on_return_false = false
+      config.active_record.time_zone_aware_types = [:time, :datetime]
+      config.active_record.belongs_to_required_by_default = false
+      if Rails::VERSION::MAJOR == 5 && Rails::VERSION::MINOR >= 2
+        config.active_record.sqlite3.represent_boolean_as_integer = true
+      end
     end
   end
 end
@@ -78,11 +121,12 @@ module ApiV2Engine
 end
 
 # Monkeypatch ActionController::TestCase to delete the RAW_POST_DATA on subsequent calls in the same test.
+# Rails 5+ (and especially Rails 8) expect keyword args for process/get/post.
 if Rails::VERSION::MAJOR >= 5
   module ClearRawPostHeader
-    def process(action, *args)
+    def process(action, **args)
       @request.delete_header 'RAW_POST_DATA'
-      super
+      super(action, **args)
     end
   end
 
@@ -208,7 +252,10 @@ def show_queries
   end
 end
 
-TestApp.initialize!
+# Initialize TestApp for Rails < 7.1 (for Rails 7.1+ it was already initialized before rails/test_help)
+unless Rails::VERSION::MAJOR >= 8 || (Rails::VERSION::MAJOR == 7 && Rails::VERSION::MINOR >= 1)
+  TestApp.initialize!
+end
 
 require File.expand_path('../fixtures/active_record', __FILE__)
 
@@ -454,12 +501,21 @@ class Minitest::Test
     true
   end
 
-  self.fixture_path = "#{Rails.root}/fixtures"
+  # Rails 7.1+ changed fixture_path= to fixture_paths=
+  if respond_to?(:fixture_paths=)
+    self.fixture_paths = ["#{Rails.root}/fixtures"]
+  else
+    self.fixture_path = "#{Rails.root}/fixtures"
+  end
   fixtures :all
 end
 
 class ActiveSupport::TestCase
-  self.fixture_path = "#{Rails.root}/fixtures"
+  if respond_to?(:fixture_paths=)
+    self.fixture_paths = ["#{Rails.root}/fixtures"]
+  else
+    self.fixture_path = "#{Rails.root}/fixtures"
+  end
   fixtures :all
   setup do
     @routes = TestApp.routes
@@ -467,7 +523,11 @@ class ActiveSupport::TestCase
 end
 
 class ActionDispatch::IntegrationTest
-  self.fixture_path = "#{Rails.root}/fixtures"
+  if respond_to?(:fixture_paths=)
+    self.fixture_paths = ["#{Rails.root}/fixtures"]
+  else
+    self.fixture_path = "#{Rails.root}/fixtures"
+  end
   fixtures :all
 
   def assert_jsonapi_response(expected_status, msg = nil)
@@ -519,13 +579,13 @@ class ActionDispatch::IntegrationTest
 end
 
 class ActionController::TestCase
-  def assert_cacheable_get(action, *args)
+  def assert_cacheable_get(action, **args)
     assert_nil JSONAPI.configuration.resource_cache
 
     normal_queries = []
     normal_query_callback = lambda {|_, _, _, _, payload| normal_queries.push payload[:sql] }
     ActiveSupport::Notifications.subscribed(normal_query_callback, 'sql.active_record') do
-      get action, *args
+      get action, **args
     end
     non_caching_response = json_response_sans_backtraces
     non_caching_status = response.status
@@ -559,7 +619,7 @@ class ActionController::TestCase
               @controller = nil
               setup_controller_request_and_response
               @request.headers.merge!(orig_request_headers.dup)
-              get action, *args
+              get action, **args
             end
           end
         rescue Exception

@@ -269,4 +269,18 @@ module JSONAPI
   def self.configure
     yield(@configuration)
   end
+
+  # Rails 7.2+ made ActiveSupport::Deprecation.warn a private class method.
+  def self.warn_deprecated(message)
+    if defined?(ActiveSupport::Deprecation)
+      begin
+        ActiveSupport::Deprecation.warn(message)
+      rescue NoMethodError
+        version = defined?(JSONAPI::Resources::VERSION) ? JSONAPI::Resources::VERSION : '0.9.12'
+        ActiveSupport::Deprecation.new(version, 'jsonapi-resources').warn(message)
+      end
+    else
+      warn "[DEPRECATION] #{message}"
+    end
+  end
 end

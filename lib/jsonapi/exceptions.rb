@@ -16,6 +16,13 @@ module JSONAPI
         raise NotImplementedError, "Subclass of Error must implement errors method"
         # :nocov:
       end
+
+      private
+
+      # Rails 8.0+ / Rack 3 prefer :unprocessable_content over :unprocessable_entity.
+      def unprocessable_status
+        Rails::VERSION::MAJOR >= 8 ? :unprocessable_content : :unprocessable_entity
+      end
     end
 
     class InternalServerError < Error
@@ -473,7 +480,7 @@ module JSONAPI
 
       def json_api_error(attr_key, message)
         create_error_object(code: JSONAPI::VALIDATION_ERROR,
-                            status: :unprocessable_entity,
+                            status: unprocessable_status,
                             title: message,
                             detail: detail(attr_key, message),
                             source: { pointer: pointer(attr_key) },
@@ -507,7 +514,7 @@ module JSONAPI
     class SaveFailed < Error
       def errors
         [create_error_object(code: JSONAPI::SAVE_FAILED,
-                             status: :unprocessable_entity,
+                             status: unprocessable_status,
                              title: I18n.translate('jsonapi-resources.exceptions.save_failed.title',
                                                    default: 'Save failed or was cancelled'),
                              detail: I18n.translate('jsonapi-resources.exceptions.save_failed.detail',
