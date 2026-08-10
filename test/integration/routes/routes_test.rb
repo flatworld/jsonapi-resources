@@ -211,21 +211,52 @@ class RoutesTest < ActionDispatch::IntegrationTest
                    {action: 'show', controller: 'iso_currencies', id: 'USD'})
   end
 
-  # ToDo: Refute routing
-  # def test_routing_v3_posts_delete
-  #   assert_routing({ path: '/api/v3/posts/1', method: :delete },
-  #                  {action: 'destroy', controller: 'api/v3/posts', id: '1'})
-  # end
+  # Practice-style except:/only: options (exercises **options keyword splat).
+  def test_routing_except_destroy_omits_destroy_route
+    assert_raises(ActionController::RoutingError) do
+      Rails.application.routes.recognize_path('/api/v3/posts/1', method: :delete)
+    end
+  end
 
-  # def test_routing_posts_links_author_except_destroy
-  #   assert_routing({ path: '/api/v3/posts/1/relationships/author', method: :delete },
-  #                  { controller: 'api/v3/posts', action: 'destroy_relationship', post_id: '1', relationship: 'author' })
-  # end
-  #
-  # def test_routing_posts_links_tags_only_create_show
-  #   assert_routing({ path: '/api/v3/posts/1/relationships/tags/1,2', method: :delete },
-  #                  { controller: 'api/v3/posts', action: 'destroy_relationship', post_id: '1', keys: '1,2', relationship: 'tags' })
-  # end
+  def test_routing_except_destroy_still_allows_show_and_update
+    assert_routing({path: '/api/v3/posts/1', method: :get},
+                   {action: 'show', controller: 'api/v3/posts', id: '1'})
+    assert_routing({path: '/api/v3/posts/1', method: :patch},
+                   {action: 'update', controller: 'api/v3/posts', id: '1'})
+  end
+
+  def test_routing_nested_block_with_except_only_relationship_actions
+    assert_routing({path: '/api/v3/posts/1/relationships/author', method: :get},
+                   {controller: 'api/v3/posts', action: 'show_relationship', post_id: '1', relationship: 'author'})
+
+    assert_raises(ActionController::RoutingError) do
+      Rails.application.routes.recognize_path('/api/v3/posts/1/relationships/author', method: :delete)
+    end
+
+    assert_routing({path: '/api/v3/posts/1/relationships/tags', method: :get},
+                   {controller: 'api/v3/posts', action: 'show_relationship', post_id: '1', relationship: 'tags'})
+    assert_routing({path: '/api/v3/posts/1/relationships/tags', method: :post},
+                   {controller: 'api/v3/posts', action: 'create_relationship', post_id: '1', relationship: 'tags'})
+
+    assert_raises(ActionController::RoutingError) do
+      Rails.application.routes.recognize_path('/api/v3/posts/1/relationships/tags', method: :delete)
+    end
+  end
+
+  def test_routing_singleton_except_create_and_destroy
+    assert_routing({path: '/api/v2/preferences', method: :get},
+                   {action: 'show', controller: 'api/v2/preferences'})
+    assert_routing({path: '/api/v2/preferences', method: :patch},
+                   {action: 'update', controller: 'api/v2/preferences'})
+
+    assert_raises(ActionController::RoutingError) do
+      Rails.application.routes.recognize_path('/api/v2/preferences', method: :post)
+    end
+
+    assert_raises(ActionController::RoutingError) do
+      Rails.application.routes.recognize_path('/api/v2/preferences', method: :delete)
+    end
+  end
 
   # Test that non acts as set to_many relationship update route is not created
 
