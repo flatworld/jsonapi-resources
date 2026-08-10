@@ -211,7 +211,7 @@ class RoutesTest < ActionDispatch::IntegrationTest
                    {action: 'show', controller: 'iso_currencies', id: 'USD'})
   end
 
-  # Practice-style except:/only: options (exercises **options keyword splat).
+  # except:/only: options and nested relationship action filters.
   def test_routing_except_destroy_omits_destroy_route
     assert_raises(ActionController::RoutingError) do
       Rails.application.routes.recognize_path('/api/v3/posts/1', method: :delete)
