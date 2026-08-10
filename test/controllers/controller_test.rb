@@ -635,6 +635,7 @@ class PostsControllerTest < ActionController::TestCase
     assert_response unprocessable_status
     # TODO: check if this validation is working
     assert_match /author - can't be blank/, response.body
+    assert_equal '422', json_response['errors'][0]['status']
     assert_nil response.location
   end
 
@@ -1867,6 +1868,7 @@ class PostsControllerTest < ActionController::TestCase
     delete :destroy, params: { id: post.id }
 
     assert_equal "can't destroy me", json_response['errors'][0]['title']
+    assert_equal '422', json_response['errors'][0]['status']
     assert_response unprocessable_status
   end
 

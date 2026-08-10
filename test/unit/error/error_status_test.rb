@@ -19,9 +19,28 @@ class ErrorStatusTest < ActiveSupport::TestCase
     assert_equal '422', status
   end
 
+  def test_validation_errors_report_422
+    post = Post.new
+    post.valid?
+    resource = PostResource.new(post, nil)
+    status = JSONAPI::Exceptions::ValidationErrors.new(resource).errors.first.status
+
+    assert_equal '422', status
+  end
+
+  def test_warn_deprecated_does_not_raise
+    assert_nothing_raised do
+      JSONAPI.warn_deprecated('jsonapi-resources deprecation smoke test')
+    end
+  end
+
   def test_resource_controller_metal_loads_without_force_ssl
     assert defined?(JSONAPI::ResourceControllerMetal)
     assert_includes JSONAPI::ResourceControllerMetal.ancestors, ActionController::Metal
+
+    # ForceSSL is only included for Action Pack < 6.1; on newer Rails it must stay absent.
+    return if Gem::Requirement.new('< 6.1').satisfied_by?(ActionPack.gem_version)
+
     refute_includes JSONAPI::ResourceControllerMetal.ancestors.map(&:to_s), 'ActionController::ForceSSL'
   end
 end
