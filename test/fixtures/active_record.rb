@@ -287,8 +287,9 @@ ActiveRecord::Schema.define do
 
   create_table :related_things, force: true  do |t|
     t.string :name
-    t.references :from, references: :thing
-    t.references :to, references: :thing
+    # Rails 8 removed the :references column option; keep FK disabled for the self-join.
+    t.references :from, foreign_key: false
+    t.references :to, foreign_key: false
 
     t.timestamps null: false
   end

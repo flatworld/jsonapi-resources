@@ -55,5 +55,10 @@ module Helpers
     def json_response
       JSON.parse(@response.body)
     end
+
+    # Rails 8.0+ / Rack 3 prefer :unprocessable_content over :unprocessable_entity.
+    def unprocessable_status
+      Rails::VERSION::MAJOR >= 8 ? :unprocessable_content : :unprocessable_entity
+    end
   end
 end

@@ -35,11 +35,41 @@ jobs:
       RAILS_VERSION: ${{ matrix.rails }}
     name: Ruby ${{ matrix.ruby }} Rails ${{ matrix.rails }}
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
+      - name: Install dependencies
+        run: bundle install --jobs 4 --retry 3
+      - name: Run tests
+        run: bundle exec rake test
+
+  tests-modern:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ruby: '3.2'
+            rails: '7.2.3'
+          - ruby: '3.3'
+            rails: '7.2.3'
+          - ruby: '3.3'
+            rails: '8.0.4'
+          - ruby: '3.4'
+            rails: '8.0.4'
+    env:
+      RAILS_VERSION: ${{ matrix.rails }}
+    name: Ruby ${{ matrix.ruby }} Rails ${{ matrix.rails }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
       - name: Install dependencies
         run: bundle install --jobs 4 --retry 3
       - name: Run tests
