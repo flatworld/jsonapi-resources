@@ -1,4 +1,5 @@
 require 'simplecov'
+require 'logger'
 require 'database_cleaner'
 
 # To run tests with coverage:

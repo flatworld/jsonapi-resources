@@ -2,35 +2,35 @@ module JSONAPI
   class Error
     attr_accessor :title, :detail, :id, :href, :code, :source, :links, :status, :meta
 
-    # Rack 3.0+ deprecated :unprocessable_entity in favor of :unprocessable_content.
-    DEPRECATED_STATUS_SYMBOLS = {
-      unprocessable_entity: :unprocessable_content
+    # Rack 3.0+ renamed :unprocessable_entity to :unprocessable_content.
+    # Keep both symbols resolving to 422 across Rack 2 and Rack 3.
+    STATUS_SYMBOL_ALIASES = {
+      unprocessable_entity: :unprocessable_content,
+      unprocessable_content: :unprocessable_entity
     }.freeze
 
     def self.status_code_for(status_symbol)
       return nil if status_symbol.nil?
 
+      code = lookup_status_code(status_symbol)
+      if code.nil? && STATUS_SYMBOL_ALIASES.key?(status_symbol)
+        code = lookup_status_code(STATUS_SYMBOL_ALIASES[status_symbol])
+      end
+      code&.to_s
+    end
+
+    def self.lookup_status_code(status_symbol)
       if Rack::Utils.respond_to?(:status_code)
         begin
-          return Rack::Utils.status_code(status_symbol)&.to_s
+          return Rack::Utils.status_code(status_symbol)
         rescue ArgumentError
-          if DEPRECATED_STATUS_SYMBOLS.key?(status_symbol)
-            begin
-              return Rack::Utils.status_code(DEPRECATED_STATUS_SYMBOLS[status_symbol])&.to_s
-            rescue ArgumentError
-              return nil
-            end
-          end
           return nil
         end
       end
 
-      code = Rack::Utils::SYMBOL_TO_STATUS_CODE[status_symbol]
-      if code.nil? && DEPRECATED_STATUS_SYMBOLS.key?(status_symbol)
-        code = Rack::Utils::SYMBOL_TO_STATUS_CODE[DEPRECATED_STATUS_SYMBOLS[status_symbol]]
-      end
-      code&.to_s
+      Rack::Utils::SYMBOL_TO_STATUS_CODE[status_symbol]
     end
+    private_class_method :lookup_status_code
 
     def initialize(options = {})
       @title          = options[:title]

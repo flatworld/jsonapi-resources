@@ -271,16 +271,14 @@ module JSONAPI
   end
 
   # Rails 7.2+ made ActiveSupport::Deprecation.warn a private class method.
+  # Always use a dedicated Deprecation instance so warnings still emit when the
+  # global Rails deprecator is silenced (common in the test suite on Rails 5.x).
   def self.warn_deprecated(message)
-    if defined?(ActiveSupport::Deprecation)
-      begin
-        ActiveSupport::Deprecation.warn(message)
-      rescue NoMethodError
-        version = defined?(JSONAPI::Resources::VERSION) ? JSONAPI::Resources::VERSION : '0.9.12'
-        ActiveSupport::Deprecation.new(version, 'jsonapi-resources').warn(message)
-      end
+    if defined?(ActiveSupport::Deprecation) && ActiveSupport::Deprecation.respond_to?(:new)
+      version = defined?(JSONAPI::Resources::VERSION) ? JSONAPI::Resources::VERSION : '0.9.12'
+      ActiveSupport::Deprecation.new(version, 'jsonapi-resources').warn(message)
     else
-      warn "[DEPRECATION] #{message}"
+      warn "DEPRECATION WARNING: #{message}"
     end
   end
 end
