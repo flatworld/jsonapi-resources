@@ -55,17 +55,9 @@ module ActionDispatch
               else
                 jsonapi_relationships
               end
-            elsif Rails::VERSION::MAJOR >= 8 && Rails::VERSION::MINOR >= 1
-              # Rails 8.1+ changed Scope / Resource.new; track type on the mapper.
-              @jsonapi_resource_type = @resource_type
-              if block_given?
-                yield
-              else
-                jsonapi_relationships
-              end
             else
-              # Rails 5-8.0
-              jsonapi_resource_scope(SingletonResource.new(@resource_type, api_only?, @scope[:shallow], options), @resource_type) do
+              # Rails 5+
+              jsonapi_resource_scope(@resource_type) do
                 if block_given?
                   yield
                 else
@@ -78,7 +70,7 @@ module ActionDispatch
         end
 
         def jsonapi_relationships(options = {})
-          res = JSONAPI::Resource.resource_for(resource_type_with_module_prefix(@resource_type))
+          res = JSONAPI::Resource.resource_for(resource_type_with_module_prefix)
           res._relationships.each do |relationship_name, relationship|
             if relationship.is_a?(JSONAPI::Relationship::ToMany)
               jsonapi_links(relationship_name, options)
@@ -137,17 +129,9 @@ module ActionDispatch
               else
                 jsonapi_relationships
               end
-            elsif Rails::VERSION::MAJOR >= 8 && Rails::VERSION::MINOR >= 1
-              # Rails 8.1+ changed Scope / Resource.new; track type on the mapper.
-              @jsonapi_resource_type = @resource_type
-              if block_given?
-                yield
-              else
-                jsonapi_relationships
-              end
             else
-              # Rails 5-8.0
-              jsonapi_resource_scope(Resource.new(@resource_type, api_only?, @scope[:shallow], options), @resource_type) do
+              # Rails 5+
+              jsonapi_resource_scope(@resource_type) do
                 if block_given?
                   yield
                 else
@@ -282,10 +266,12 @@ module ActionDispatch
 
         protected
         # :nocov:
-        def jsonapi_resource_scope(resource, resource_type) #:nodoc:
-          @scope = @scope.new(scope_level_resource: resource, jsonapi_resource: resource_type)
+        # `resource` and `resources` already set the Rails scope. This adds only the JSON:API type, which a nested
+        # resource must not leave behind: a link drawn after it would route to the wrong controller.
+        def jsonapi_resource_scope(resource_type) #:nodoc:
+          @scope = @scope.new(jsonapi_resource: resource_type)
 
-          controller(resource.resource_scope) { yield }
+          yield
         ensure
           @scope = @scope.parent
         end
@@ -293,7 +279,7 @@ module ActionDispatch
         private
 
         def resource_type_with_module_prefix(resource = nil)
-          resource_name = resource || @scope[:jsonapi_resource] || @jsonapi_resource_type
+          resource_name = resource || @scope[:jsonapi_resource]
           [@scope[:module], resource_name].compact.collect(&:to_s).join('/')
         end
       end

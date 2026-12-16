@@ -19,9 +19,7 @@ platforms :ruby do
   end
 end
 
-# Ruby 3.4+ removed csv/logger from the default gems. concurrent-ruby 1.3.5+
-# also stopped depending on logger, which breaks ActiveSupport on Ruby 2.6/2.7.
-gem 'csv'
+# concurrent-ruby 1.3.5+ stopped depending on logger, which breaks ActiveSupport on Ruby 2.6/2.7.
 gem 'logger'
 
 case version

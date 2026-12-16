@@ -436,6 +436,19 @@ TestApp.routes.draw do
     end
   end
 
+  # Relationship routes drawn after a nested resource must still belong to the outer resource
+  scope path: '/nested' do
+    jsonapi_resources :posts, as: 'nested_post' do
+      jsonapi_resources :comments, as: 'nested_comment'
+      jsonapi_links :tags
+    end
+
+    jsonapi_resources :people, as: 'nested_person' do
+      jsonapi_resources :comments, as: 'nested_person_comment'
+      jsonapi_relationships
+    end
+  end
+
   namespace :admin_api do
     namespace :v1 do
       jsonapi_resources :people

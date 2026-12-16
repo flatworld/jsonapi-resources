@@ -243,6 +243,16 @@ class RoutesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  def test_routing_link_after_nested_resource_uses_outer_resource
+    assert_routing({path: '/nested/posts/1/relationships/tags', method: :get},
+                   {controller: 'posts', action: 'show_relationship', nested_post_id: '1', relationship: 'tags'})
+  end
+
+  def test_routing_relationships_after_nested_resource_use_outer_resource
+    assert_routing({path: '/nested/people/1/relationships/posts', method: :get},
+                   {controller: 'people', action: 'show_relationship', nested_person_id: '1', relationship: 'posts'})
+  end
+
   def test_routing_singleton_except_create_and_destroy
     assert_routing({path: '/api/v2/preferences', method: :get},
                    {action: 'show', controller: 'api/v2/preferences'})

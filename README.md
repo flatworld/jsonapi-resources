@@ -11,6 +11,18 @@ of your resources, including their attributes and relationships, to make your se
 JR is designed to work with Rails 4.2+, and provides custom routes, controllers, and serializers. JR's resources may be
 backed by ActiveRecord models or by custom objects.
 
+## FlatWorld fork
+
+The `release-0-9` branch of `flatworld/jsonapi-resources` is version 0.9.12 with support for Rails 7.2, 8.0, and 8.1.
+
+Applications authorize reads by overriding two methods, and `pundit-resources` overrides both:
+
+* `Resource.records` for primary data
+* `Resource#records_for` for included records, related records, relationship ids, and their record counts
+
+Every read path must call them. `test/integration/requests/records_hooks_test.rb` fails if one does not. Versions 0.10 and
+later do not call `records_for`, so do not merge them into this branch or replace it with them.
+
 ## Documentation
 
 Full documentation can be found at [http://jsonapi-resources.com](http://jsonapi-resources.com), including the [v0.9 beta Guide](http://jsonapi-resources.com/v0.9/guide/) specific to this version. 

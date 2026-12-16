@@ -32,4 +32,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'activerecord', '>= 4.1'
   spec.add_dependency 'railties', '>= 4.1'
   spec.add_dependency 'concurrent-ruby'
+  # Ruby 3.4 removed csv from the default gems
+  spec.add_dependency 'csv'
 end
